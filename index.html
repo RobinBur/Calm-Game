@@ -159,15 +159,31 @@ function schoolCalm(){
  ['Körper','Entspanne die Schultern, falls das angenehm ist. Verändere bei Bedarf leise deine Sitzposition.','Was tut dir gerade gut?',['Position ändern','Bequem sitzen','Kurze vereinbarte Bewegung']],
  ['Transfer','Stelle dir eine ruhige Arbeitsphase im Unterricht vor. Übe, wie du nach einer Ablenkung wieder beginnst.','Welche Strategie nimmst du mit?',['Blick zurück zur Aufgabe','Gedanken notieren','Ruhig Hilfe erbitten']]
  ];
- let phase=0,begin=0,answered=false,shown=false;
- schoolPanel('🌙 Mondtempel','Sieben Ruhe-Missionen. Jede Minute besteht aus einer konkreten Beobachtungsübung und einer kurzen Auswahl.');
- $('schoolBoard').insertAdjacentHTML('beforebegin','<div class="orb" aria-hidden="true"></div>');
- function draw(){answered=false;shown=false;begin=activeSeconds;schoolClear();$('schoolDesc').textContent=stages[phase][1];schoolMeter('Mondstein '+(phase+1)+'/7 · '+stages[phase][0]);schoolSay('Übe jetzt in Ruhe. Gleich erscheint eine kurze Frage.')}
- function show(){shown=true;schoolSay(stages[phase][2]);stages[phase][3].forEach(v=>schoolButton(v,()=>{answered=true;schoolClear();schoolSay('✓ Wahrgenommen. Wiederhole die Übung bis zum nächsten Mondstein.');if(mode==='flex')advance()},$('schoolBoard')))}
- function advance(){if(phase===6){schoolDone('Sieben Ruheübungen ausprobiert');return}phase++;draw()}
- missionUpdate=()=>{let t=activeSeconds-begin;if(!shown&&t>=(mode==='full'?40:5))show();if(answered&&t>=60)advance();else if(!answered&&shown&&t>=60)schoolMeter('Mondstein '+(phase+1)+'/7 · Wähle eine Antwort in Ruhe')};
+
+ let phase=0,begin=0,answered=false;
+ schoolPanel('🌙 Tal der Stille','Sieben Ruhe-Missionen mit sichtbaren Fragen.');
+ $('schoolBoard').insertAdjacentHTML('beforebegin','<div id="calmQuestion" style="font-size:20px;font-weight:bold;margin:12px 0"></div><p id="calmCountdown" class="questnote" aria-live="off"></p>');
+ $('schoolBoard').insertAdjacentHTML('afterend','<div class="orb" style="width:76px;height:76px;margin:18px auto" aria-hidden="true"></div>');
+ function draw(){
+  answered=false;begin=activeSeconds;schoolClear();
+  $('schoolDesc').textContent=stages[phase][1];
+  schoolMeter('Mondstein '+(phase+1)+'/7 · '+stages[phase][0]);
+  $('calmQuestion').textContent=stages[phase][2];
+  schoolSay('Übe in Ruhe und wähle anschließend deine Antwort. Es gibt hier kein Richtig oder Falsch.');
+  stages[phase][3].concat(['Ich übe noch']).forEach(v=>schoolButton(v,()=>{
+   answered=true;
+   [...$('schoolBoard').children].forEach(b=>{b.disabled=true;b.classList.toggle('selected',b.textContent===v)});
+   schoolSay('✓ Deine Antwort: '+v+'. Bleibe bei der Ruheübung, bis der nächste Mondstein erscheint.');
+   if(mode==='flex'&&activeSeconds-begin>=5)advance();
+  }));
+  countdown();
+ }
+ function countdown(){let t=activeSeconds-begin,remain=Math.max(0,(mode==='full'?60:5)-t);$('calmCountdown').textContent=remain>0?'Nächster Mondstein frühestens in '+remain+' Sekunden.':answered?'Mondstein bereit.':'Wähle jetzt eine Antwort, um weiterzukommen.'}
+ function advance(){if(phase===6){schoolDone('Sieben Ruheübungen ausprobiert');$('calmCountdown').textContent='Alle sieben Mondsteine gesammelt!';return}phase++;draw()}
+ missionUpdate=()=>{countdown();if(answered&&activeSeconds-begin>=(mode==='full'?60:5))advance()};
  draw()
 }
+
 function schoolCases(){
  const extra=[
  ['Ein Mitschüler braucht Hilfe in der Stillarbeit.','Leise nach den vereinbarten Regeln helfen','Laut durch den Raum erklären','Die Aufgabe für ihn erledigen','Hilfe ist sinnvoll, wenn sie die Arbeitsform respektiert.'],
