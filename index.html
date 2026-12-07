@@ -25,12 +25,47 @@ function mountMini(html){$('game').innerHTML=html}
 function say(t){$('miniFeedback').textContent=t}
 function miniButton(label,fn,host){const b=document.createElement('button');b.textContent=label;b.className='alt';b.onclick=fn;host.append(b);return b}
 function miniHeader(title,desc){return '<div class="missionbox"><h3>'+title+'</h3><p>'+desc+'</p><p class="meter" id="miniMeter"></p><div id="miniBoard" class="questboard"></div><p id="miniFeedback" class="feedback" aria-live="polite"></p></div>'}
+
+let baseCamp=null;
 function prepGame(){
- mountMini('<p>Wähle dein Startsignal. Jedes Gefühl ist erlaubt.</p><div id="feel" class="questboard"></div>'+miniHeader('🎒 Ausrüstung sortieren','Tippe auf die Dinge, die dich beim ruhigen Arbeiten unterstützen.')); 
- ['Ruhig','Mittel','Unruhig'].forEach(v=>miniButton(v,e=>{startFeeling=v;[...$('feel').children].forEach(b=>b.classList.toggle('selected',b.textContent===v));check()},$('feel')));
- let got=new Set(),items=shuffle([['📓 Heft',true],['✏️ Stift',true],['📋 Arbeitsauftrag',true],['🔔 Lauter Alarm',false],['🎮 Nebenbei spielen',false],['💬 Chat während der Erklärung',false]]);
- function check(){$('miniMeter').textContent=got.size+'/3 Werkzeuge';if(got.size===3&&startFeeling){done();say('Ausrüstung vollständig! Wähle einen ruhigen Blickpunkt und bereite dich vor.')} }
- items.forEach(([v,ok])=>{let b=miniButton(v,()=>{if(ok){got.add(v);b.classList.add('selected');b.disabled=true;say('Werkzeug eingesammelt!');check()}else say('Dieses Werkzeug lenkt gerade eher ab. Versuche ein anderes.')},$('miniBoard'))});check();
+ const steps=[
+ ['🧭','Check-in','Spüre, wie du gerade sitzt. Sind deine Füße bequem? Wähle dein Startsignal und richte deinen Arbeitsplatz ein.','Lege unnötige Dinge beiseite. Prüfe, ob du bequem sitzt und dein Material griffbereit ist.'],
+ ['🎒','Ausrüstung','Sammle die drei Dinge, die du jetzt zum Lernen brauchst.','Prüfe deinen echten Arbeitsplatz: Sind Heft, Stift und Arbeitsauftrag bereit? Falls du etwas nicht brauchst, lass es liegen.'],
+ ['👁️','Aufmerksamkeits-Radar','Suche in zwei Symbolfeldern alle Zielzeichen. Tippe ruhig und genau.','Schau für die restliche Zeit auf einen festen Punkt. Wenn dein Blick abschweift, kehre freundlich zurück.'],
+ ['🛡️','Impuls-Training','Wähle in zwei Situationen eine passende Reaktion.','Stelle dir eine der Situationen vor. Übe im Kopf: Impuls bemerken, überlegen, passend handeln.'],
+ ['🎯','Fokus-Start','Wähle dein persönliches Ziel für die nächste Mission.','Lege deine Hände bequem ab. Nimm die Umgebung wahr und richte deinen Blick wieder auf deine Aufgabe.']
+ ];
+ let phase=0,solved=false;
+ function sync(){
+  if(i!==0||!$('campClock'))return;
+  const boundary=(4-phase)*60;
+  if(mode==='full'&&left<boundary)left=boundary;
+  const remaining=Math.max(0,left-boundary);
+  $('campClock').textContent=mode==='full'?remaining+' Sek.':'Flexibel';
+  $('campNext').disabled=paused||!solved||(mode==='full'&&remaining>0);
+  $('campStatus').textContent=solved?(remaining>0&&mode==='full'?'✓ Aufgabe geschafft – jetzt die Ruheaufgabe ausführen.':'✓ Etappe abgeschlossen.'):'Erledige die Aufgabe in deinem Tempo.';
+ }
+ baseCamp={sync};
+ function complete(){if(solved)return;solved=true;$('campQuiet').hidden=false;sync()}
+ function draw(){
+  solved=false;const [emoji,title,desc,quiet]=steps[phase];
+  mountMini('<div class="missionbox"><div class="hud"><span class="meter">Etappe '+(phase+1)+' / 5</span><strong id="campClock"></strong></div><div class="questboard" style="grid-template-columns:repeat(5,1fr)">'+steps.map((x,j)=>'<div class="node '+(j<phase?'done':j===phase?'active':'')+'">'+(j<phase?'✓':x[0])+'</div>').join('')+'</div><h3>'+emoji+' '+title+'</h3><p>'+desc+'</p><div id="campBoard" class="questboard"></div><p id="campFeedback" class="feedback" aria-live="polite"></p><div id="campQuiet" hidden class="missionbox"><strong>🌿 Deine Ruheaufgabe</strong><p>'+quiet+'</p></div><p id="campStatus" class="questnote"></p><button id="campNext" disabled>'+(phase===4?'Basislager abschließen':'Nächste Etappe →')+'</button></div>');
+  const host=$('campBoard'),fb=t=>$('campFeedback').textContent=t;
+  $('campNext').onclick=()=>{if(!solved||paused)return;if(phase===4){baseCamp=null;if(mode==='full')left=0;done();$('campNext').disabled=true;$('campStatus').textContent='Basislager vollständig – sichere deinen Kristall!';return}phase++;if(mode==='full')left=(5-phase)*60;draw();tick()};
+  if(phase===0){
+   ['Ruhig','Mittel','Unruhig'].forEach(v=>miniButton(v,()=>{startFeeling=v;[...host.children].forEach(b=>b.classList.toggle('selected',b.textContent===v));fb('Dein Startsignal: '+v+'. Jedes Gefühl ist erlaubt.');complete()},host));
+  }else if(phase===1){
+   let got=0;shuffle([['📓 Heft',true],['✏️ Stift',true],['📋 Arbeitsauftrag',true],['🔔 Lauter Alarm',false],['🎮 Nebenbei spielen',false],['💬 Chat während der Erklärung',false]]).forEach(([v,ok])=>{let b=miniButton(v,()=>{if(ok){b.disabled=true;b.classList.add('selected');got++;fb(got+'/3 Werkzeuge gesammelt');if(got===3)complete()}else fb('Das lenkt gerade eher ab. Versuche ein anderes Werkzeug.')},host)});
+  }else if(phase===2){
+   let rounds=0;function radar(){host.replaceChildren();let target=symbols[Math.floor(Math.random()*symbols.length)];let a=shuffle([target,target,target,...Array.from({length:9},()=>symbols.filter(x=>x!==target)[Math.floor(Math.random()*(symbols.length-1))])]);let count=0;fb('Radar '+(rounds+1)+'/2: Finde alle '+target);a.forEach(v=>{let b=miniButton(v,()=>{if(v===target){b.disabled=true;b.classList.add('selected');count++;fb(count+'/3 Zielzeichen');if(count===3){rounds++;if(rounds===2)complete();else{host.replaceChildren();miniButton('Zweites Radar starten',radar,host)}}}else fb('Schau noch einmal auf das Zielzeichen '+target+'.')},host)})}radar();
+  }else if(phase===3){
+   let deck=shuffle(cases).slice(0,2),q=0;function decision(){host.replaceChildren();const c=deck[q];const p=document.createElement('p');p.style.gridColumn='1/-1';p.textContent=c[0];host.append(p);shuffle([1,2,3]).forEach(j=>{let b=miniButton(c[j],()=>{if(j===1){fb(c[4]);[...host.querySelectorAll('button')].forEach(x=>x.disabled=true);q++;if(q===2)complete();else miniButton('Nächste Situation',decision,host)}else{b.disabled=true;fb('Überlege noch einmal. '+c[4])}},host)})}decision();
+  }else{
+   ['Ich warte auf einen passenden Gesprächszeitpunkt','Ich lenke meinen Blick zurück zur Aufgabe','Ich bitte ruhig um Hilfe','Ich nutze eine vereinbarte Bewegungspause'].forEach(v=>miniButton(v,()=>{[...host.children].forEach(b=>b.classList.toggle('selected',b.textContent===v));fb('Dein Fokus-Ziel: '+v);complete()},host));
+  }
+  sync();
+ }
+ draw();
 }
 function calmGame(){
  mountMini('<p>Atme bequem und ohne Zwang. Du kannst den Kreis anschauen oder einen festen Punkt wählen.</p><div class="orb" aria-hidden="true"></div>'+miniHeader('🌙 Mondsignale','Nach einer kurzen ruhigen Beobachtung wähle jeweils ein Signal. Du musst nichts erzwingen.'));
@@ -60,5 +95,6 @@ function memoryMine(){
 render=function(){if(i===0)prepGame();else if(i===1)calmGame();else if(i===4)sequenceGame();else if(i===5)gardenGame();else baseRender()};
 mine=function(){if(round%2===1){round++;memoryMine()}else baseMine()};
 
+const campBaseTick=tick;tick=function(){if(i===0&&baseCamp)baseCamp.sync();campBaseTick()};
 intro();
 </script></html>
