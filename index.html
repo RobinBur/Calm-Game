@@ -8,11 +8,11 @@ const $=id=>document.getElementById(id), levels=[['💎','Kristallprüfung',5],[
 const cases=[['Die Lehrkraft erklärt. Du hast eine Idee.','Notieren und passend melden','Sofort hineinrufen','Nebenperson ansprechen','So bleibt die Erklärung verständlich und deine Idee geht nicht verloren.'],['Du verstehst die Aufgabe nicht.','Handzeichen geben oder vereinbarte Hilfe nutzen','Laut stöhnen','Einfach aufgeben','Hilfe holen ist gutes Lernverhalten.'],['Dein Nachbar macht einen Witz.','Später darauf eingehen','Laut mitlachen','Den Nachbarn beschimpfen','Du kannst freundlich bleiben und dich wieder der Aufgabe zuwenden.'],['Du bist sehr unruhig.','Eine vereinbarte Bewegungspause erbitten','Ungefragt herumrennen','Die Unruhe verstecken müssen','Bewegung kann helfen. Vereinbare einen passenden Rahmen.'],['Du bist früher fertig.','Leise eine Zusatzaufgabe wählen','Andere ablenken','Alle zum Aufhören auffordern','Andere brauchen ihre eigene Arbeitszeit.'],['Du ärgerst dich über einen Fehler.','Kurz stoppen und einen neuen Versuch machen','Material werfen','Andere beschuldigen','Eine kurze Pause schafft Raum für eine neue Entscheidung.'],['Jemand spricht in der Gesprächsrunde.','Zuhören und danach reagieren','Dazwischenreden','Absichtlich wegschauen','Zuhören bedeutet, anderen Raum zu geben.'],['Du brauchst einen Stift.','Leise nach Absprache Hilfe holen','Durch den Raum rufen','Den Stift einfach nehmen','Bedürfnisse dürfen respektvoll geäußert werden.'],['Im Raum ist ein Geräusch.','Aufgabe wieder in den Blick nehmen','Jedes Geräusch kommentieren','Andere laut zum Schweigen bringen','Aufmerksamkeit kann immer wieder neu ausgerichtet werden.'],['Du möchtest widersprechen.','Passenden Gesprächszeitpunkt nutzen','Die Person übertönen','Die Person auslachen','Widerspruch ist erlaubt und kann respektvoll sein.'],['Die Gruppe soll zusammenarbeiten.','In vereinbarter Lautstärke beitragen','Allein bestimmen','Gar nicht mehr sprechen','Passendes Verhalten hängt von der Arbeitsform ab.'],['Du merkst, dass du jemanden unterbrochen hast.','Kurz entschuldigen und zuhören','Weiterreden','Dich selbst beschimpfen','Fehler sind eine Gelegenheit, neu anzufangen.']];
 const shuffle=a=>[...a].sort(()=>Math.random()-.5);let i=-1,xp=0,mode='full',avatar='🦊',left=0,paused=false,ready=false,task=false,deck=[],q=0,round=0,target='',cells=[],hits=0,plan='',strategy='',startFeeling='',endFeeling='',loop=null;const symbols=['◆','●','▲','★','■','✚','☾','✿'];
 function hud(){ $('hud').innerHTML=`<span>${avatar} Fokus-Hüter · ${xp} EP</span><span>💎 ${Math.max(0,i)}/7 Kristalle</span><span>${i>=0&&i<7?levels[i][1]:'Abenteuer'}</span>`;$('map').innerHTML=levels.map((l,j)=>`<div class="node ${j===i?'active':j<i?'done':''}"><span>${j<i?'💎':l[0]}</span>${l[1]}<br>${l[2]} Min.</div>`).join('')}
-function intro(){hud();$('stage').innerHTML=`<div class="hero">🏝️</div><h2>Rette die sieben Fokus-Kristalle!</h2><p>Die Insel braucht keine perfekten Helden, sondern Menschen, die ihre Aufmerksamkeit immer wieder zurückholen. Wähle deinen Begleiter.</p><div class="actions">${['🦊','🦉','🐢','🐉'].map(a=>`<button class="alt" onclick="avatar='${a}';hud();document.getElementById('chosen').textContent='Gewählt: ${a}'">${a}</button>`).join('')}</div><p id="chosen">Gewählt: 🦊</p><p><small>Spieldauer: 50 Minuten aktive Trainingszeit. Pausen sind jederzeit möglich. Kein Mikrofon, keine Bewertung deiner tatsächlichen Lautstärke.</small></p><div class="actions"><button onclick="mode='full';next()">50-Minuten-Abenteuer</button><button class="alt" onclick="mode='flex';next()">Flexibles Training</button></div>`}
+function intro(){hud();$('stage').innerHTML=`<div class="hero">🏝️</div><h2>Rette die sieben Fokus-Kristalle!</h2><p>Die Insel braucht keine perfekten Helden, sondern Menschen, die ihre Aufmerksamkeit immer wieder zurückholen. Wähle deinen Begleiter.</p><div class="actions">${['🦊','🦉','🐢','🐉'].map(a=>`<button class="alt" onclick="avatar='${a}';hud();document.getElementById('chosen').textContent='Gewählt: ${a}'">${a}</button>`).join('')}</div><p id="chosen">Gewählt: 🦊</p><p><small>Spieldauer: ca. 50 Minuten aktive Trainingszeit. Pausen sind jederzeit möglich. Kein Mikrofon, keine Bewertung deiner tatsächlichen Lautstärke.</small></p><div class="actions"><button onclick="mode='full';next()">50-Minuten-Abenteuer</button><button class="alt" onclick="mode='flex';next()">Flexibles Training</button></div>`}
 function next(){clearInterval(loop);i++;if(i===7){finish();return}left=levels[i][2]*60;paused=false;task=false;ready=false;hud();$('stage').innerHTML=`<div class="tag">MISSION ${i+1} / 7</div><h2>${levels[i][0]} ${levels[i][1]}</h2><div class="hud"><span class="clock" id="clock"></span><button class="alt" id="pause" onclick="toggle()">Pause</button></div><div class="bar"><div id="progress"></div></div><div id="game"></div><div class="actions"><button id="advance" disabled onclick="xp+=100;next()">Kristall sichern & weiter →</button></div><small id="status"></small>`;render();tick();loop=setInterval(()=>{if(!paused&&left>0)left--;tick()},1000)}
 function toggle(){paused=!paused;$('pause').textContent=paused?'Fortsetzen':'Pause';$('game').inert=paused;tick()}
 function tick(){if(i<0||i>6)return;$('clock').textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;$('progress').style.width=(100*(1-left/(levels[i][2]*60)))+'%';$('advance').disabled=paused||!task||(mode==='full'&&left>0);$('status').textContent=paused?'Training pausiert.':!task?'Löse die Mission, um den Kristall freizuschalten.':mode==='full'&&left>0?'Mission gelöst! Nutze die übrige Zeit zum ruhigen Üben.':'Kristall bereit!'}
-function done(){task=true;tick()}
+function done(){task=true;schoolTick()}
 function render(){const g=$('game');if(i===0){g.innerHTML=`<p>Bereite deine Ausrüstung vor. Wie fühlst du dich gerade?</p><div class="actions">${['Ruhig','Mittel','Unruhig'].map(s=>`<button class="alt" onclick="startFeeling='${s}';this.parentNode.nextElementSibling.textContent='Startsignal: ${s}'">${s}</button>`).join('')}</div><p></p><p>Lege störende Dinge weg, setze dich bequem hin und suche einen Punkt, auf den du deine Aufmerksamkeit richten kannst.</p><button onclick="if(!startFeeling){this.previousElementSibling.textContent='Wähle zuerst dein Startsignal.';return}done();this.disabled=true">Ausrüstung bereit</button>`}if(i===1){g.innerHTML=`<p>Der Mondkristall lädt sich in Ruhe auf. Atme bequem, ohne den Atem anzuhalten. Du kannst den Kreis anschauen oder einen festen Punkt wählen. Wenn Gedanken kommen, kehre freundlich zurück.</p><div class="orb" aria-hidden="true"></div><p>Probiere auch: drei Dinge sehen, zwei Körperempfindungen bemerken, einen ruhigen Atemzug wahrnehmen.</p><button onclick="done();this.disabled=true">Ich habe die Übung ausprobiert</button>`}if(i===2){deck=shuffle(cases).slice(0,8);q=0;question()}if(i===3){round=0;mine()}if(i===4){g.innerHTML=`<p>Baue deinen persönlichen Impuls-Schild: Wähle eine Situation und eine Strategie.</p><div class="actions">${['Ich möchte dazwischenreden','Ich werde unruhig','Ich bin abgelenkt','Ich ärgere mich'].map(s=>`<button class="alt" onclick="plan='${s}';showPlan()">${s}</button>`).join('')}</div><div class="actions">${['Ich stoppe kurz und melde mich','Ich bitte um eine Bewegungspause','Ich richte den Blick auf meine Aufgabe','Ich atme ruhig und versuche es erneut','Ich bitte um Hilfe'].map(s=>`<button class="alt" onclick="strategy='${s}';showPlan()">${s}</button>`).join('')}</div><p id="plan"></p><p>Spiele deinen Plan dreimal im Kopf durch. Was könnte dir helfen, ihn im Unterricht anzuwenden?</p><textarea id="hint" placeholder="Meine Erinnerungshilfe (freiwillig)"></textarea><button onclick="if(plan&&strategy){done();this.disabled=true}else $('plan').textContent='Wähle beide Bausteine.'">Schild speichern</button>`}if(i===5){g.innerHTML=`<p>Pflege den Ruhe-Garten. Wähle eine leise Tätigkeit: Zeichne auf Papier ein Muster, schreibe einen Gedanken auf oder beobachte den Garten. Wenn du abgelenkt bist, beginne einfach erneut.</p><div class="hero">🌱 🌿 🌳</div><p>Welche Strategie hilft dir beim Zurückfinden?</p><div class="actions">${['Blick zurück zur Aufgabe','Kurze Atempause','Gedanken notieren','Hilfe erbitten'].map(s=>`<button class="alt" onclick="this.parentNode.nextElementSibling.textContent='Dein Werkzeug: ${s}';done()">${s}</button>`).join('')}</div><p></p>`}if(i===6){g.innerHTML=`<p>Du hast sechs Kristalle gesammelt. Wie fühlst du dich jetzt?</p><div class="actions">${['Ruhig','Mittel','Unruhig'].map(s=>`<button class="alt" onclick="endFeeling='${s}';this.parentNode.nextElementSibling.textContent='Ausgewählt: ${s}'">${s}</button>`).join('')}</div><p></p><p>Welchen konkreten Vorsatz nimmst du mit in die nächste Stunde?</p><textarea id="goal" placeholder="In der nächsten Stunde werde ich …"></textarea><button onclick="if(endFeeling&&$('goal').value.trim()){window.goal=$('goal').value;done()}else $('reflect').textContent='Wähle dein Gefühl und schreibe einen Vorsatz.'">Meistertor öffnen</button><p id="reflect"></p>`}}
 function showPlan(){$('plan').textContent=`Wenn: ${plan||'…'} → Dann: ${strategy||'…'}`}
 function question(){if(q>=deck.length){done();$('game').innerHTML='<h2>🛡️ Schild aktiviert!</h2><p>Du hast alle Situationen gemeistert. Übe die Entscheidungen erneut, ohne zusätzliche Punkte.</p><button class="alt" onclick="deck=shuffle(cases).slice(0,8);q=0;question()">Weitere Situationen</button>';return}let c=deck[q];$('game').innerHTML=`<p class="tag">SITUATION ${q+1} / ${deck.length}</p><h2>${c[0]}</h2><div id="answers"></div><p class="feedback" id="fb" aria-live="polite"></p><button id="qn" disabled onclick="q++;question()">Nächste Situation</button>`;shuffle([1,2,3]).forEach(j=>{let b=document.createElement('button');b.className='choice';b.textContent=c[j];b.onclick=()=>{if(j===1){$('fb').textContent=c[4];$('qn').disabled=false;[...$('answers').children].forEach(x=>x.disabled=true)}else{$('fb').textContent='Versuche eine andere Strategie. '+c[4];b.disabled=true}};$('answers').append(b)})}
@@ -115,6 +115,130 @@ function crystalQuest(){
 let crystalSync=null;
 const crystalRender=render;render=function(){if(i===0)crystalQuest();else crystalRender()};
 const crystalTick=tick;tick=function(){if(i===0&&crystalSync)crystalSync();crystalTick()};
+
+
+/* Classroom edition: continuous guided missions, active-time clocks. */
+let missionUpdate=null, missionStop=null, activeSeconds=0, results=[], focusGoal='';
+const oldIntro=intro;
+intro=function(){oldIntro();$('stage').insertAdjacentHTML('beforeend','<p class="questnote">Unterrichtsedition · sieben angeleitete Missionen. Bei Bedarf Pause drücken. Du musst nicht perfekt sein.</p>')};
+function schoolNext(){
+ if(missionStop)missionStop();missionStop=null;missionUpdate=null;clearInterval(loop);i++;if(i===7){schoolFinish();return}
+ left=levels[i][2]*60;activeSeconds=0;paused=false;task=false;hud();
+ $('stage').innerHTML='<div class="tag">MISSION '+(i+1)+' / 7 · UNTERRICHTSEDITION</div><h2>'+levels[i][0]+' '+levels[i][1]+'</h2><div class="hud"><span class="clock" id="clock"></span><button class="alt" id="pause">Pause</button></div><div class="bar"><div id="progress"></div></div><div id="game"></div><div class="actions"><button id="advance" disabled>Kristall sichern & weiter →</button></div><p id="status" class="questnote" aria-live="polite"></p>';
+ $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Fortsetzen':'Pause';$('game').inert=paused;schoolTick()};
+ $('advance').onclick=()=>{if(!task||paused||(mode==='full'&&left>0))return;xp+=100;schoolNext()};
+ if(i===0)schoolCrystal();if(i===1)schoolCalm();if(i===2)schoolCases();if(i===3)schoolMine();if(i===4)schoolLab();if(i===5)schoolGarden();if(i===6)schoolReflect();
+ schoolTick();loop=setInterval(()=>{if(!paused&&!task){activeSeconds++;left=Math.max(0,levels[i][2]*60-activeSeconds);if(missionUpdate)missionUpdate()}schoolTick()},1000)
+}
+next=schoolNext;
+function schoolTick(){
+ if(i<0||i>6)return;$('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');$('progress').style.width=Math.min(100,activeSeconds/(levels[i][2]*60)*100)+'%';
+ $('advance').disabled=paused||!task||(mode==='full'&&left>0);
+ $('status').textContent=paused?'Pausiert – nimm dir die Zeit, die du brauchst.':task?'Kristall bereit! Weiter zur nächsten Mission.':left===0?'Zeit erreicht. Schließe deinen aktuellen Arbeitsauftrag ab.':'Bleibe bei der aktuellen Aufgabe. Genauigkeit zählt.';
+}
+function schoolDone(label){if(task)return;results[i]=label;task=true;missionUpdate=null;schoolTick()}
+function schoolReady(){return mode==='flex'||left===0}
+function schoolPanel(title,desc){mountMini('<div class="missionbox"><h3>'+title+'</h3><p id="schoolDesc">'+desc+'</p><p id="schoolMeter" class="meter"></p><div id="schoolBoard" class="questboard"></div><p id="schoolFeedback" class="feedback" aria-live="polite"></p></div>')}
+function schoolSay(t){$('schoolFeedback').textContent=t}
+function schoolMeter(t){$('schoolMeter').textContent=t}
+function schoolButton(t,fn,host=$('schoolBoard')){return miniButton(t,()=>{if(!paused&&!task)fn()},host)}
+function schoolClear(){$('schoolBoard').replaceChildren()}
+function schoolCrystal(){
+ // Use the existing graphical crystal game with a dedicated active-time adapter.
+ let savedTick=tick;tick=schoolTick;crystalQuest();tick=savedTick;
+ missionUpdate=()=>{if(crystalSync)crystalSync();if(task){results[0]='Kristallprüfung abgeschlossen';missionUpdate=null;schoolTick()}};
+ missionStop=()=>{crystalSync=null};
+}
+function schoolCalm(){
+ const stages=[
+ ['Ankommen','Setze dich bequem hin. Schau auf den Kreis oder einen festen Punkt. Atme so, wie es angenehm ist.','Was hilft dir beim Ankommen?',['Füße am Boden','Bequemer Sitz','Ruhiger Blick']],
+ ['Sehen','Suche in deiner Umgebung drei unbewegte Dinge. Lass deinen Blick danach an einem Punkt ruhen.','Was hast du bemerkt?',['Formen','Farben','Licht']],
+ ['Spüren','Nimm den Kontakt zum Stuhl, Boden oder Tisch wahr. Du musst nichts verändern.','Was war wahrnehmbar?',['Füße','Hände','Sitzfläche','Etwas anderes']],
+ ['Hören','Nimm vorhandene Geräusche wahr, ohne sie zu kommentieren. Du brauchst keine absolute Stille.','Wie gehst du mit einem Geräusch um?',['Wahrnehmen und weiterüben','Blick zurücklenken','Bei Bedarf Hilfe holen']],
+ ['Gedanken','Wenn ein Gedanke auftaucht, bemerke ihn. Kehre dann zu deinem Blickpunkt zurück.','Was hilft beim Zurückkehren?',['Gedanken kurz merken','Blickpunkt finden','Aufgabe erinnern']],
+ ['Körper','Entspanne die Schultern, falls das angenehm ist. Verändere bei Bedarf leise deine Sitzposition.','Was tut dir gerade gut?',['Position ändern','Bequem sitzen','Kurze vereinbarte Bewegung']],
+ ['Transfer','Stelle dir eine ruhige Arbeitsphase im Unterricht vor. Übe, wie du nach einer Ablenkung wieder beginnst.','Welche Strategie nimmst du mit?',['Blick zurück zur Aufgabe','Gedanken notieren','Ruhig Hilfe erbitten']]
+ ];
+ let phase=0,begin=0,answered=false,shown=false;
+ schoolPanel('🌙 Mondtempel','Sieben Ruhe-Missionen. Jede Minute besteht aus einer konkreten Beobachtungsübung und einer kurzen Auswahl.');
+ $('schoolBoard').insertAdjacentHTML('beforebegin','<div class="orb" aria-hidden="true"></div>');
+ function draw(){answered=false;shown=false;begin=activeSeconds;schoolClear();$('schoolDesc').textContent=stages[phase][1];schoolMeter('Mondstein '+(phase+1)+'/7 · '+stages[phase][0]);schoolSay('Übe jetzt in Ruhe. Gleich erscheint eine kurze Frage.')}
+ function show(){shown=true;schoolSay(stages[phase][2]);stages[phase][3].forEach(v=>schoolButton(v,()=>{answered=true;schoolClear();schoolSay('✓ Wahrgenommen. Wiederhole die Übung bis zum nächsten Mondstein.');if(mode==='flex')advance()},$('schoolBoard')))}
+ function advance(){if(phase===6){schoolDone('Sieben Ruheübungen ausprobiert');return}phase++;draw()}
+ missionUpdate=()=>{let t=activeSeconds-begin;if(!shown&&t>=(mode==='full'?40:5))show();if(answered&&t>=60)advance();else if(!answered&&shown&&t>=60)schoolMeter('Mondstein '+(phase+1)+'/7 · Wähle eine Antwort in Ruhe')};
+ draw()
+}
+function schoolCases(){
+ const extra=[
+ ['Ein Mitschüler braucht Hilfe in der Stillarbeit.','Leise nach den vereinbarten Regeln helfen','Laut durch den Raum erklären','Die Aufgabe für ihn erledigen','Hilfe ist sinnvoll, wenn sie die Arbeitsform respektiert.'],
+ ['Du bist mit einer Regel nicht einverstanden.','Später respektvoll darüber sprechen','Die Regel absichtlich stören','Andere gegen die Lehrkraft aufbringen','Du darfst Fragen stellen und respektvoll widersprechen.'],
+ ['Die Arbeitsform wechselt zur Gruppenarbeit.','Mit der Gruppe in passender Lautstärke sprechen','Weiterhin niemanden sprechen lassen','Alle gleichzeitig übertönen','Die passende Lautstärke hängt von der Aufgabe ab.'],
+ ['Du hast etwas Wichtiges vergessen.','Eine passende Gelegenheit zum Nachfragen nutzen','Sofort quer durch die Klasse rufen','Den Fehler verstecken müssen','Du darfst Unterstützung suchen.']
+ ];
+ let deck=shuffle(cases.concat(extra)),n=0,c,answered=false,follow=false,good=0;
+ schoolPanel('🛡️ Der Impuls-Schild','Entscheide, welche Handlung zur Situation passt. Danach folgt eine kurze Transferfrage.');
+ function draw(){if(!deck.length)deck=shuffle(cases.concat(extra));c=deck.pop();answered=false;follow=false;schoolClear();$('schoolDesc').textContent=c[0];schoolMeter('Situation '+(n+1)+' · '+good+' Strategien entdeckt');schoolSay('Wähle die passendste Reaktion.');shuffle([1,2,3]).forEach(j=>{let b=schoolButton(c[j],()=>{if(j!==1){b.disabled=true;schoolSay('Probiere es erneut. '+c[4]);return}answered=true;good++;schoolClear();schoolSay(c[4]);schoolButton('Strategie anwenden →',transfer)},$('schoolBoard'))})}
+ function transfer(){follow=true;schoolClear();$('schoolDesc').textContent='Was könntest du in dieser Situation konkret tun, um dich an die Strategie zu erinnern?';schoolSay('Wähle eine Erinnerungshilfe, die für dich passt.');shuffle(['Kurz innerlich Stopp sagen','Auf den Arbeitsauftrag schauen','Ein vereinbartes Zeichen nutzen','Einen Gedanken notieren']).forEach(v=>schoolButton(v,()=>{n++;if((mode==='full'&&left===0)||(mode==='flex'&&n>=8))schoolDone(n+' Unterrichtssituationen bearbeitet');else draw()}))}
+ draw()
+}
+function schoolMine(){
+ let n=0,found=0;schoolPanel('🔎 Kristallmine','Wechselnde Suchfelder und Gedächtniscodes. Arbeite ruhig und genau.');
+ function nextRound(){n++;if((mode==='full'&&left===0)||(mode==='flex'&&n>=6)){schoolDone(n+' Konzentrationsrätsel gelöst');return}draw()}
+ function draw(){schoolClear();schoolMeter('Mine '+(n+1)+' · '+found+' Kristalle');if(n%3===1){memory();return}
+ let t=symbols[Math.floor(Math.random()*symbols.length)],other=symbols.filter(x=>x!==t),count=3+Math.floor(Math.random()*3),a=shuffle(Array(count).fill(t).concat(Array.from({length:25-count},()=>other[Math.floor(Math.random()*other.length)]))),hits=0;
+ $('schoolDesc').textContent='Finde alle Zeichen '+t+'.';schoolSay('Noch '+count+' Zielzeichen.');let grid=document.createElement('div');grid.className='grid';grid.style.gridColumn='1/-1';grid.style.width='100%';$('schoolBoard').append(grid);a.forEach(v=>{let b=schoolButton(v,()=>{if(v!==t){schoolSay('Vergleiche das Zeichen noch einmal mit '+t);return}b.disabled=true;b.classList.add('hit');hits++;found++;schoolMeter('Mine '+(n+1)+' · '+found+' Kristalle');schoolSay('Noch '+(count-hits)+' Zielzeichen.');if(hits===count){schoolSay('Mine gelöst!');schoolButton('Nächste Mine →',nextRound)}},grid)})}
+ function memory(){let seq=Array.from({length:3+Math.min(3,Math.floor(n/3))},()=>symbols[Math.floor(Math.random()*symbols.length)]),pos=0;
+ function show(){schoolClear();$('schoolDesc').textContent='Merke dir den Code: '+seq.join('  ');schoolSay('Schau so lange hin, wie du möchtest.');schoolButton('Code eingeben',answer)}
+ function answer(){schoolClear();$('schoolDesc').textContent='Code: '+seq.map((v,j)=>j<pos?v:'□').join(' ');symbols.forEach(v=>schoolButton(v,()=>{if(v!==seq[pos]){schoolSay('Versuche es erneut oder sieh den Code noch einmal an.');return}pos++;if(pos===seq.length){schoolClear();schoolSay('Code geknackt!');schoolButton('Nächste Mine →',nextRound)}else answer()}));schoolButton('Code erneut ansehen',show)}show()}
+ draw()
+}
+function schoolLab(){
+ const recipes=[
+ ['Du möchtest etwas hineinrufen.','Impuls bemerken','Gedanken merken','Passenden Gesprächszeitpunkt nutzen'],
+ ['Du kommst bei einer Aufgabe nicht weiter.','Schwierigkeit bemerken','Auftrag nochmals ansehen','Passend Hilfe erbitten'],
+ ['Du wirst durch Geräusche abgelenkt.','Ablenkung erkennen','Blick zurücklenken','Mit einem kleinen Schritt beginnen'],
+ ['Du ärgerst dich über einen Fehler.','Ärger bemerken','Kurz Abstand gewinnen','Neuen Versuch starten'],
+ ['Du brauchst Bewegung.','Unruhe bemerken','Bedürfnis erkennen','Vereinbarte Bewegungspause nutzen'],
+ ['Du bist früher fertig.','Eigene Arbeit prüfen','Zusatzaufgabe auswählen','Leise weiterarbeiten']
+ ];
+ let deck=shuffle(recipes),n=0,pos=0,recipe,planning=false;
+ schoolPanel('🔐 Strategie-Labor','Öffne Schlösser durch die richtige Reihenfolge von Handlungsschritten. Danach schmiedest du einen persönlichen Schild.');
+ function draw(){if(!deck.length)deck=shuffle(recipes);recipe=deck.pop();pos=0;step()}
+ function step(){schoolClear();$('schoolDesc').textContent=recipe[0];schoolMeter('Schloss '+(n+1)+' · Schritt '+(pos+1)+'/3');shuffle(recipe.slice(1+pos)).forEach(v=>schoolButton(v,()=>{if(v!==recipe[pos+1]){schoolSay('Welcher Schritt muss zuerst kommen?');return}pos++;if(pos===3){n++;schoolClear();schoolSay('Schloss geöffnet!');schoolButton('Weiter →',()=>{if((mode==='full'&&left<=90)||(mode==='flex'&&n>=3))personal();else draw()})}else{schoolSay('Richtig verbunden.');step()}}))}
+ function personal(){planning=true;schoolClear();$('schoolDesc').textContent='Baue deinen Wenn-dann-Schild. Wähle eine Situation und eine Strategie.';schoolMeter('Persönlicher Schutzschild');plan='';strategy='';let situations=['Ich möchte dazwischenreden','Ich werde unruhig','Ich bin abgelenkt','Ich ärgere mich'],strategies=['Ich stoppe kurz und melde mich','Ich bitte um eine Bewegungspause','Ich lenke den Blick zurück zur Aufgabe','Ich bitte passend um Hilfe','Ich versuche es erneut'];let a=document.createElement('div'),b=document.createElement('div');a.className=b.className='questboard';a.style.gridColumn=b.style.gridColumn='1/-1';$('schoolBoard').append(a,b);situations.forEach(v=>schoolButton(v,()=>{plan=v;[...a.children].forEach(x=>x.classList.toggle('selected',x.textContent===v));display()},a));strategies.forEach(v=>schoolButton(v,()=>{strategy=v;[...b.children].forEach(x=>x.classList.toggle('selected',x.textContent===v));display()},b));let save=schoolButton('Schild speichern',()=>{if(!plan||!strategy){schoolSay('Wähle beide Bausteine.');return}rehearse()});function display(){schoolSay('Wenn '+(plan||'…')+', dann '+(strategy||'…'))}}
+ function rehearse(){schoolClear();$('schoolDesc').textContent='Wenn '+plan+', dann '+strategy+'. Stelle dir vor, wie du diesen Plan im Unterricht umsetzt.';schoolMeter('Schild aktiviert');let prompts=['Woran erkenne ich meinen Impuls?','Wie erinnere ich mich an meinen Plan?','Was mache ich, wenn es beim ersten Mal nicht klappt?'],j=0;function practice(){schoolClear();schoolSay(prompts[j%3]);['Kurz innehalten','Meine Strategie erneut ausprobieren','Bei Bedarf Hilfe holen'].forEach(v=>schoolButton(v,()=>{j++;if((mode==='full'&&left===0)||(mode==='flex'&&j>=3))schoolDone(n+' Schlösser und persönlicher Plan');else practice()}))}practice()}
+ draw()
+}
+function schoolGarden(){
+ const activities=[
+ ['🌱','Muster-Beet','Zeichne auf Papier eine Reihe aus Kreisen und Dreiecken oder fahre die Muster auf dem Bildschirm nach. Arbeite langsam.'],
+ ['🌷','Lese-Beet','Lies leise einen kurzen Text aus deinem Heft oder betrachte die folgende Wortreihe: Ruhe · Blick · Aufgabe · Hilfe. Merke dir ein Wort.'],
+ ['🌿','Ordnungs-Beet','Ordne dein Material leise. Wenn alles bereitliegt, sortiere im Kopf drei Dinge nach Größe.'],
+ ['🌻','Fokus-Beet','Wähle eine kleine Aufgabe aus dem Unterricht. Beginne mit einem einzigen Schritt.'],
+ ['🍀','Rückkehr-Beet','Wenn du abgelenkt bist, bemerke es und kehre zur Aufgabe zurück. Du kannst diese Rückkehr auch im Kopf üben.'],
+ ['🌳','Wachstums-Beet','Arbeite an deiner gewählten ruhigen Aufgabe weiter. Bei Bedarf nutze eine vereinbarte Pause.'],
+ ['🌼','Ernte-Beet','Beende deine Tätigkeit in Ruhe. Überlege, welche Strategie dir geholfen hat.']
+ ];
+ let n=0,begin=0,shown=false,answered=false;
+ schoolPanel('🌱 Ruhe-Garten','Sieben Beete wachsen durch angeleitete ruhige Arbeitsabschnitte.');
+ const garden=document.createElement('div');garden.className='garden';garden.style.marginBottom='14px';$('schoolBoard').before(garden);for(let j=0;j<7;j++){let b=document.createElement('button');b.disabled=true;b.textContent='🪴';garden.append(b)}
+ function draw(){begin=activeSeconds;shown=false;answered=false;schoolClear();$('schoolDesc').textContent=activities[n][2];schoolMeter('Beet '+(n+1)+'/7 · '+activities[n][1]);schoolSay('Führe die Aufgabe jetzt aus. Nach einer kurzen Arbeitszeit kannst du dein Beet pflegen.')}
+ function choose(){shown=true;schoolSay('Welche Strategie hast du gerade ausprobiert?');['Blick zur Aufgabe','Ruhig weitergearbeitet','Gedanken bemerkt','Hilfe oder Pause genutzt','Ich übe noch'].forEach(v=>schoolButton(v,()=>{answered=true;garden.children[n].textContent=activities[n][0];schoolClear();schoolSay('Dein Beet wächst! Arbeite bis zum nächsten Beet ruhig weiter.');if(mode==='flex')advance()}))}
+ function advance(){if(n===6){schoolDone('Sieben Beete gepflegt');return}n++;draw()}
+ missionUpdate=()=>{let t=activeSeconds-begin;if(!shown&&t>=(mode==='full'?40:5))choose();if(answered&&t>=60)advance()};draw()
+}
+function schoolReflect(){
+ let stage=0,begin=0,answered=false,shown=false,recall='';
+ schoolPanel('🏆 Meistertor','Drei Abschlussaufgaben verbinden das Spiel mit deinem Unterricht.');
+ function draw(){begin=activeSeconds;answered=false;shown=false;schoolClear();schoolMeter('Meistertor '+(stage+1)+'/3');
+ if(stage===0){$('schoolDesc').textContent='Wie fühlst du dich jetzt? Jedes Gefühl ist in Ordnung.';['Ruhig','Mittel','Unruhig','Anders als vorher'].forEach(v=>schoolButton(v,()=>{endFeeling=v;complete('Dein Gefühl darf so sein. Spüre noch einmal, wie du gerade sitzt.') }))}
+ if(stage===1){$('schoolDesc').textContent='Welche Fähigkeit aus dem Abenteuer hat dir besonders geholfen?';['Impulse bemerken','Aufmerksamkeit zurückholen','Ruhig arbeiten','Passend Hilfe holen'].forEach(v=>schoolButton(v,()=>{recall=v;complete('Denke an eine Unterrichtssituation, in der du diese Fähigkeit einsetzen kannst.')}))}
+ if(stage===2){$('schoolDesc').textContent='Wähle oder schreibe einen konkreten Vorsatz für die nächste Stunde.';['Ich melde mich zum passenden Zeitpunkt','Ich beginne mit einem kleinen Arbeitsschritt','Ich lenke meinen Blick zurück zur Aufgabe','Ich bitte ruhig um Hilfe'].forEach(v=>schoolButton(v,()=>{focusGoal=v;complete('Stelle dir vor, wie du deinen Vorsatz umsetzt.')}));let t=document.createElement('textarea');t.placeholder='Eigener Vorsatz (freiwillig)';t.style.gridColumn='1/-1';$('schoolBoard').append(t);schoolButton('Eigenen Vorsatz speichern',()=>{if(t.value.trim()){focusGoal=t.value.trim();complete('Stelle dir vor, wie du deinen Vorsatz umsetzt.')}else schoolSay('Schreibe einen Vorsatz oder wähle eine Karte.')})}}
+ function complete(t){answered=true;schoolClear();schoolSay(t);if(mode==='flex')advance()}
+ function advance(){if(stage===2){schoolDone('Vorsatz gewählt · '+recall);return}stage++;draw()}
+ missionUpdate=()=>{if(answered&&activeSeconds-begin>=60)advance()};draw()
+}
+function schoolFinish(){hud();$('stage').innerHTML='<div class="hero">🏆</div><h2>Du bist Fokus-Hüter!</h2><p>7 Kristalle · '+xp+' EP</p><p>Du hast geübt, Aufmerksamkeit zurückzuholen und passende Strategien zu wählen. Du musst nicht immer ruhig sein, um gut zu lernen.</p><div id="report"></div><p id="summary"></p><div class="actions"><button onclick="window.print()">Missionsbericht drucken</button><button class="alt" onclick="location.reload()">Neues Abenteuer</button></div>';results.forEach((v,j)=>{let p=document.createElement('p');p.textContent='✓ '+levels[j][1]+': '+v;$('report').append(p)});$('summary').textContent='Mein Wenn-dann-Plan: Wenn '+plan+', dann '+strategy+'. Mein Vorsatz: '+focusGoal+'. Mein Gefühl am Ende: '+endFeeling+'.';}
 
 intro();
 </script></html>
