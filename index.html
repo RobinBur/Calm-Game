@@ -120,21 +120,21 @@ const crystalTick=tick;tick=function(){if(i===0&&crystalSync)crystalSync();cryst
 /* Classroom edition: continuous guided missions, active-time clocks. */
 let missionUpdate=null, missionStop=null, activeSeconds=0, results=[], focusGoal='';
 const oldIntro=intro;
-intro=function(){oldIntro();$('stage').insertAdjacentHTML('beforeend','<p class="questnote">Unterrichtsedition · sieben angeleitete Missionen. Bei Bedarf Pause drücken. Du musst nicht perfekt sein.</p>')};
+intro=function(){oldIntro();$('stage').insertAdjacentHTML('beforeend','<p class="questnote">Unterrichtsedition · sieben angeleitete Missionen. Bei längerer Inaktivität pausiert das Spiel automatisch. Ruheübungen haben bewusst mehr Zeit. Bei Bedarf Pause drücken.</p>')};
 function schoolNext(){
  if(missionStop)missionStop();missionStop=null;missionUpdate=null;clearInterval(loop);i++;if(i===7){schoolFinish();return}
- left=levels[i][2]*60;activeSeconds=0;paused=false;task=false;hud();
+ left=levels[i][2]*60;activeSeconds=0;paused=false;task=false;lastInteraction=Date.now();pauseReason='';hud();
  $('stage').innerHTML='<div class="tag">MISSION '+(i+1)+' / 7 · UNTERRICHTSEDITION</div><h2>'+levels[i][0]+' '+levels[i][1]+'</h2><div class="hud"><span class="clock" id="clock"></span><button class="alt" id="pause">Pause</button></div><div class="bar"><div id="progress"></div></div><div id="game"></div><div class="actions"><button id="advance" disabled>Kristall sichern & weiter →</button></div><p id="status" class="questnote" aria-live="polite"></p>';
- $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Fortsetzen':'Pause';$('game').inert=paused;schoolTick()};
+ $('pause').onclick=()=>{if(paused){if(document.hidden)return;paused=false;pauseReason='';lastInteraction=Date.now();$('game').inert=false;$('pause').textContent='Pause';schoolTick()}else pauseTraining('manual')};
  $('advance').onclick=()=>{if(!task||paused||(mode==='full'&&left>0))return;xp+=100;schoolNext()};
  if(i===0)schoolCrystal();if(i===1)schoolCalm();if(i===2)schoolCases();if(i===3)schoolMine();if(i===4)schoolLab();if(i===5)schoolGarden();if(i===6)schoolReflect();
- schoolTick();loop=setInterval(()=>{if(!paused&&!task){activeSeconds++;left=Math.max(0,levels[i][2]*60-activeSeconds);if(missionUpdate)missionUpdate()}schoolTick()},1000)
+ schoolTick();loop=setInterval(()=>{if(!paused&&!task){if(document.hidden){pauseTraining('hidden');return}if(Date.now()-lastInteraction>=idleLimit()*1000){pauseTraining('idle');return}activeSeconds++;left=Math.max(0,levels[i][2]*60-activeSeconds);if(missionUpdate)missionUpdate()}schoolTick()},1000)
 }
 next=schoolNext;
 function schoolTick(){
  if(i<0||i>6)return;$('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');$('progress').style.width=Math.min(100,activeSeconds/(levels[i][2]*60)*100)+'%';
  $('advance').disabled=paused||!task||(mode==='full'&&left>0);
- $('status').textContent=paused?'Pausiert – nimm dir die Zeit, die du brauchst.':task?'Kristall bereit! Weiter zur nächsten Mission.':left===0?'Zeit erreicht. Schließe deinen aktuellen Arbeitsauftrag ab.':'Bleibe bei der aktuellen Aufgabe. Genauigkeit zählt.';
+ $('status').textContent=paused?(pauseReason==='idle'?'Automatisch pausiert: Du warst länger inaktiv. Die Zeit steht still. Tippe auf Fortsetzen, wenn du bereit bist.':pauseReason==='hidden'?'Automatisch pausiert: Du hast das Spiel verlassen. Tippe auf Fortsetzen.':'Pausiert – die Zeit steht still. Tippe auf Fortsetzen.') :task?'Kristall bereit! Weiter zur nächsten Mission.':left===0?'Zeit erreicht. Schließe deinen aktuellen Arbeitsauftrag ab.':'Bleibe bei der aktuellen Aufgabe. Genauigkeit zählt.';
 }
 function schoolDone(label){if(task)return;results[i]=label;task=true;missionUpdate=null;schoolTick()}
 function schoolReady(){return mode==='flex'||left===0}
@@ -255,6 +255,19 @@ function schoolReflect(){
  missionUpdate=()=>{if(answered&&activeSeconds-begin>=60)advance()};draw()
 }
 function schoolFinish(){hud();$('stage').innerHTML='<div class="hero">🏆</div><h2>Du bist Fokus-Hüter!</h2><p>7 Kristalle · '+xp+' EP</p><p>Du hast geübt, Aufmerksamkeit zurückzuholen und passende Strategien zu wählen. Du musst nicht immer ruhig sein, um gut zu lernen.</p><div id="report"></div><p id="summary"></p><div class="actions"><button onclick="window.print()">Missionsbericht drucken</button><button class="alt" onclick="location.reload()">Neues Abenteuer</button></div>';results.forEach((v,j)=>{let p=document.createElement('p');p.textContent='✓ '+levels[j][1]+': '+v;$('report').append(p)});$('summary').textContent='Mein Wenn-dann-Plan: Wenn '+plan+', dann '+strategy+'. Mein Vorsatz: '+focusGoal+'. Mein Gefühl am Ende: '+endFeeling+'.';}
+
+
+let lastInteraction=Date.now(),pauseReason='';
+function idleLimit(){return i===0?25:(i===1||i===5||i===6)?90:45}
+function pauseTraining(reason){
+ if(i<0||i>6||paused||task||!$('pause'))return;
+ paused=true;pauseReason=reason;$('game').inert=true;$('pause').textContent='▶ Fortsetzen';schoolTick();
+}
+function noteInteraction(e){if(i>=0&&i<7&&!paused&&!task&&e.target instanceof Element&&e.target.closest('#game'))lastInteraction=Date.now()}
+document.addEventListener('pointerdown',noteInteraction,true);
+document.addEventListener('keydown',noteInteraction,true);
+document.addEventListener('input',noteInteraction,true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseTraining('hidden')});
 
 intro();
 </script></html>
